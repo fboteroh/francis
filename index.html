@@ -96,7 +96,7 @@
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded bg-[#0055A5] text-white border border-sky-400/30">
-              CI3001 - Termofluidos 2 | Ingeniería Mecánica — Universidad EAFIT
+              CI3001 - Termofluidos 2 | Ciencias Aplicadas & Ingeniería — Universidad EAFIT
             </span>
           </div>
           <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white mt-0.5">
@@ -744,7 +744,7 @@
   <!-- PIE DE PÁGINA -->
   <footer class="bg-[#002855] text-slate-300 text-xs py-3 px-6 border-t border-slate-800 mt-auto">
     <div class="max-w-[1600px] mx-auto flex flex-col sm:flex-row justify-between items-center gap-2">
-      <span>Universidad EAFIT • Departamento de Ingeniería Mecánica • CI3001 - Termofluidos 2</span>
+      <span>Universidad EAFIT • CI3001 - Termofluidos 2 • BOTERO, F. • 2027</span>
       <span>Modelo físico de flujo mixto radial-axial y ecuación de Euler en SI</span>
     </div>
   </footer>
@@ -1210,24 +1210,32 @@
 
       const showPressure = document.getElementById('chk-pressure').checked;
 
-      // 1. Carcasa Espiral (Voluta) con sección decreciente en 360°
+      // 1. Carcasa Espiral (Voluta): la tubería forzada entra por la izquierda, tangente a la sección máxima
+      //    (abajo); la sección decrece en sentido ANTIHORARIO (el mismo del rodete, las partículas y el par)
+      //    hasta la lengüeta (cutwater), donde la pared interior de la tubería corta el contorno. El contorno
+      //    es un polígono simple, sin líneas que se crucen.
       ctx.save();
-      ctx.beginPath();
-      const spiralSteps = 90;
-      // Contorno exterior de la espiral desde entrada (izquierda arriba) dando toda la vuelta
-      for (let i = 0; i <= spiralSteps; i++) {
-        const frac = i / spiralSteps;
-        const theta = Math.PI + frac * 2 * Math.PI;
-        const spiralWidth = maxR * 0.42 * (1.0 - 0.85 * frac);
-        const rOut = rStay + spiralWidth;
-        const x = cx + rOut * Math.cos(theta);
-        const y = cy + rOut * Math.sin(theta);
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+      const Rmax = rStay + maxR * 0.42;           // radio exterior en la entrada (sección máxima)
+      const Rmin = rStay + maxR * 0.063;          // radio exterior en la lengüeta (sección mínima)
+      const xMouth = cx - maxR * 1.42;            // boca de la tubería forzada
+      const yTop = cy + Rmax, yBot = cy + Rmin;   // paredes exterior e interior de la tubería (horizontales, abajo)
+      const rOutAt = f => Rmax - (Rmax - Rmin) * f;
+      const thAt = f => 1.5 * Math.PI + f * 2 * Math.PI;
+      // Fracción donde el contorno alcanza la pared inferior de la tubería (punto de lengüeta)
+      let fTongue = 1;
+      for (let f = 0.75; f <= 1.0; f += 0.0005) {
+        if (rOutAt(f) * Math.cos((1 - f) * 2 * Math.PI) >= Rmin) { fTongue = f; break; }
       }
-      // Tramo recto de entrada de tubería forzada
-      ctx.lineTo(cx - maxR * 1.42, cy - rStay * 0.35);
-      ctx.lineTo(cx - maxR * 1.42, cy - rStay - maxR * 0.42);
+      ctx.beginPath();
+      ctx.moveTo(xMouth, yTop);
+      ctx.lineTo(cx, yTop);
+      const spiralSteps = 240;
+      for (let i = 1; i <= spiralSteps; i++) {
+        const f = (i / spiralSteps) * fTongue;
+        const th = thAt(f), ro = rOutAt(f);
+        ctx.lineTo(cx + ro * Math.cos(th), cy - ro * Math.sin(th));   // y espejada: sentido antihorario en pantalla
+      }
+      ctx.lineTo(xMouth, yBot);
       ctx.closePath();
 
       if (showPressure) {
@@ -1242,7 +1250,15 @@
       ctx.fill();
       ctx.strokeStyle = '#64748B';
       ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
       ctx.stroke();
+
+      // Flecha del sentido del flujo en la tubería forzada
+      const ay = (yTop + yBot) / 2, ax = xMouth + maxR * 0.32;
+      ctx.fillStyle = '#7DD3FC';
+      ctx.beginPath();
+      ctx.moveTo(ax + 11, ay); ctx.lineTo(ax - 4, ay - 6); ctx.lineTo(ax - 4, ay + 6); ctx.closePath();
+      ctx.fill();
       ctx.restore();
 
       // Etiqueta entrada caracol
@@ -1252,6 +1268,8 @@
       ctx.font = '10px "JetBrains Mono", monospace';
       ctx.fillStyle = '#7DD3FC';
       ctx.fillText(`Q = ${state.Q.toFixed(1)} m³/s | H = ${state.H.toFixed(0)} m`, 14, 37);
+      ctx.fillStyle = '#FDBA74';
+      ctx.fillText('↺ Giro del rodete y del flujo: sentido antihorario', 14, 52);
 
       // 2. Distribuidor de Fink: 20 Álabes Directrices Móviles
       const numWicket = 20;
